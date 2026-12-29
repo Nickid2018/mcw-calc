@@ -123,29 +123,28 @@ export class BlockStructure {
     )
   }
 
-  _makePalette = (ignoreAir: boolean) => {
-    const transformed = this.structure
+  _makePalette = (structure: BlockState[][][], ignoreAir: boolean) => {
+    const transformed = structure
       .map((v1) => v1.map((v2) => v2.map((b) => [stateToKey(b, true), b])))
       .flat(2) as [string, BlockState][]
     const map = new Map(transformed)
-    const palette = [...map.keys()].filter(k => !ignoreAir || k !== 'air')
+    const palette = [...map.keys()].filter((k) => !ignoreAir || k !== 'air')
     const paletteMapping = new Map<string, number>()
     palette.forEach((key, index) => paletteMapping.set(key, index))
     const paletteNbt = nbt.list(
-      palette
-        .map((key) => {
-          const blockState = map.get(key)!
-          const entries = Object.entries(blockState.properties)
-          if (entries.length > 0) {
-            const propertiesMap = Object.fromEntries(entries.map(([k, v]) => [k, nbt.string(v)]))
-            return nbt.compound({
-              Name: nbt.string(`minecraft:${blockState.name}`),
-              Properties: nbt.compound(propertiesMap),
-            })
-          } else {
-            return nbt.compound({ Name: nbt.string(blockState.name) })
-          }
-        }),
+      palette.map((key) => {
+        const blockState = map.get(key)!
+        const entries = Object.entries(blockState.properties)
+        if (entries.length > 0) {
+          const propertiesMap = Object.fromEntries(entries.map(([k, v]) => [k, nbt.string(v)]))
+          return nbt.compound({
+            Name: nbt.string(`minecraft:${blockState.name}`),
+            Properties: nbt.compound(propertiesMap),
+          })
+        } else {
+          return nbt.compound({ Name: nbt.string(blockState.name) })
+        }
+      }),
       'compound',
     )
 
@@ -153,7 +152,7 @@ export class BlockStructure {
   }
 
   saveAsStructureFile = () => {
-    const { paletteMapping, paletteNbt } = this._makePalette(true)
+    const { paletteMapping, paletteNbt } = this._makePalette(this.structure, true)
     const blocks = [] as Record<string, any>[]
     this.structure.forEach((v1, y) =>
       v1.forEach((v2, z) =>
@@ -175,26 +174,30 @@ export class BlockStructure {
       palette: paletteNbt,
       blocks: blocksNbt,
       entities: nbt.list([], 'compound'),
-      DataVersion: nbt.int(3837),
+      DataVersion: nbt.int(5141),
     })
 
     return nbt.gzip(nbt.writeUncompressedTag(structureNbt))
   }
 
   saveAsLitematic = () => {
-    const { paletteMapping, paletteNbt } = this._makePalette(false)
+    const clearedStructure = this.structure.map((v1) =>
+      v1.map((v2) => v2.map((b) => ({ ...b, name: b.name === 'structure_void' ? 'air' : b.name }))),
+    )
+
+    const { paletteMapping, paletteNbt } = this._makePalette(clearedStructure, false)
 
     const packBits = Math.max(2, Math.ceil(Math.log2(paletteMapping.size)))
     const packingArrayLength = Math.ceil((packBits * this.x * this.y * this.z) / 64)
     const packingArray = new BigUint64Array(packingArrayLength)
-    let offsetNow = 0
     let blocksCount = 0
 
-    this.structure.forEach((v1) =>
-      v1.forEach((v2) =>
-        v2.forEach((block) => {
+    clearedStructure.forEach((v1, y) =>
+      v1.forEach((v2, z) =>
+        v2.forEach((block, x) => {
           if (block.name !== 'air' && block.name !== 'structure_void') blocksCount++
 
+          const offsetNow = (y * v1.length + z) * v2.length + x
           const paletteIndex = BigInt(paletteMapping.get(stateToKey(block, true))!)
           const bitOffset = offsetNow * packBits
           const arrayOffset = bitOffset >> 6
@@ -207,7 +210,6 @@ export class BlockStructure {
             packingArray[arrayOffset] |= (paletteIndex << bitShift) & ((1n << 64n) - 1n)
             packingArray[arrayOffset + 1] |= paletteIndex >> bitsLeft
           }
-          offsetNow++
         }),
       ),
     )
@@ -215,9 +217,9 @@ export class BlockStructure {
     const packingNbt = nbt.longArray(Array.from(packingArray))
     const timeNow = Date.now()
     const litematicNbt = nbt.compound({
-      Version: nbt.int(6),
+      Version: nbt.int(7),
       SubVersion: nbt.int(1),
-      MinecraftDataVersion: nbt.int(3837),
+      MinecraftDataVersion: nbt.int(5141),
       Metadata: nbt.compound({
         Name: nbt.string('Block Structure'),
         Author: nbt.string('Minecraft Wiki'),
@@ -247,7 +249,10 @@ export class BlockStructure {
           }),
           BlockStatePalette: paletteNbt,
           BlockStates: packingNbt,
+          Entities: nbt.list([], 'compound'),
           TileEntities: nbt.list([], 'compound'),
+          PendingFluidTicks: nbt.list([], 'compound'),
+          PendingBlockTicks: nbt.list([], 'compound'),
         }),
       }),
     })

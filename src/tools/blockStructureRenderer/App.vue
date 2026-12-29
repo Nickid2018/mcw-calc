@@ -189,10 +189,10 @@ function saveRenderedImage() {
   })
 }
 
-async function saveFile(data: Promise<BlobPart>) {
+async function saveFile(data: Promise<BlobPart>, suffix: string) {
   try {
     const downloadLink = document.createElement('a')
-    downloadLink.setAttribute('download', 'block_structure.nbt')
+    downloadLink.setAttribute('download', `block_structure.${suffix}`)
     const blob = new Blob([await data])
     const url = URL.createObjectURL(blob)
     downloadLink.setAttribute('href', url)
@@ -513,10 +513,10 @@ watch([debugChunkRange], ([val]) => {
             <CdxIcon :icon="cdxIconCut" />
             {{ t('blockStructureRenderer.export.image') }}
           </CdxButton>
-          <CdxButton @click="saveFile(structure.saveAsStructureFile())">
+          <CdxButton @click="saveFile(structure.saveAsStructureFile(), 'nbt')">
             {{ t('blockStructureRenderer.export.structure') }}
           </CdxButton>
-          <CdxButton @click="saveFile(structure.saveAsLitematic())">
+          <CdxButton @click="saveFile(structure.saveAsLitematic(), 'litematic')">
             {{ t('blockStructureRenderer.export.litematic') }}
           </CdxButton>
         </div>
