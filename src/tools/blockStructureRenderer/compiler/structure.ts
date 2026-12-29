@@ -233,19 +233,27 @@ export async function compileStructure(payload: StructurePayload) {
                       )
                       const cardinal = cardinalLighting(element.shade, DEFAULT_CARDINAL_LIGHTING)
                       colorApply(color, [cardinal, cardinal, cardinal, 1])
-                      _pushElement(l as TranslucentLevel, element, lightCoords, color)
+                      _pushElement(
+                        l as TranslucentLevel,
+                        element,
+                        lightCoords.map((lc) => lighter.withEmission(lc, element.lightEmission)),
+                        color,
+                      )
                     } else {
                       const { faceCubic } = await lighter.prepareQuadShape(
                         thisState,
                         element,
                         false,
                       )
-                      const lightCoords = faceCubic
-                        ? await lighter.getLightCoords(
-                            thisState,
-                            ...moveTowards(finalX, finalY, finalZ, element.dir),
-                          )
-                        : await lighter.getLightCoords(thisState, finalX, finalY, finalZ)
+                      const lightCoords = lighter.withEmission(
+                        faceCubic
+                          ? await lighter.getLightCoords(
+                              thisState,
+                              ...moveTowards(finalX, finalY, finalZ, element.dir),
+                            )
+                          : await lighter.getLightCoords(thisState, finalX, finalY, finalZ),
+                        element.lightEmission,
+                      )
                       const lightColor = applyCardinalLighting(
                         element.shade,
                         DEFAULT_CARDINAL_LIGHTING,
@@ -292,11 +300,21 @@ export async function compileStructure(payload: StructurePayload) {
                             DEFAULT_CARDINAL_LIGHTING,
                           )
                           colorApply(color, [cardinal, cardinal, cardinal, 1])
-                          _pushElement(l as TranslucentLevel, element, lightCoords, color)
+                          _pushElement(
+                            l as TranslucentLevel,
+                            element,
+                            lightCoords.map((lc) =>
+                              lighter.withEmission(lc, element.lightEmission),
+                            ),
+                            color,
+                          )
                         } else {
-                          const lightCoords = await lighter.getLightCoords(
-                            thisState,
-                            ...moveTowards(finalX, finalY, finalZ, dir),
+                          const lightCoords = lighter.withEmission(
+                            await lighter.getLightCoords(
+                              thisState,
+                              ...moveTowards(finalX, finalY, finalZ, dir),
+                            ),
+                            element.lightEmission,
                           )
                           const lightColor = applyCardinalLighting(
                             element.shade,

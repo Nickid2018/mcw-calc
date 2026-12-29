@@ -252,6 +252,14 @@ export class BlockModelLighter {
     return pack(Math.max(block, selfEmission), sky)
   }
 
+  withEmission(lightCoords: number, emission?: number) {
+    if (!emission) return lightCoords
+    return pack(
+      Math.max(unpackBlock(lightCoords), emission),
+      Math.max(unpackSky(lightCoords), emission),
+    )
+  }
+
   async prepareQuadShape(state: BlockState, element: GeometryElement, ao: boolean) {
     const position = element.element.getAttribute('position').array
     const minX = Math.min(32, position[0], position[3], position[6], position[9])
